@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Религиозный Индекс Капитализации</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <main class="app-card">
+        <header class="app-header">
+            <div class="header-text">
+                <span class="subtitle">Аналитический Скринер</span>
+                <h1 class="title">Религиозные Активы</h1>
+                <p class="description">Мониторинг рыночной капитализации на основе медиа-присутствия, исторических метрик и динамики Google Trends.</p>
+            </div>
+            
+            <div class="live-badge">
+                <div class="ping-circle">
+                    <span class="ping-animate"></span>
+                    <span class="ping-dot"></span>
+                </div>
+                <span class="live-text">Live</span>
+            </div>
+        </header>
+
+        <section class="listing-section">
+            <div class="listing-meta">
+                <h2 class="meta-title">Индексный Листинг</h2>
+                <span id="source-badge" class="meta-date">Вычисление...</span>
+            </div>
+
+            <!-- Главный корень для динамического дерева -->
+            <div id="screener-root" style="display: flex; flex-direction: column; gap: 16px;">
+                <!-- Сюда JS вставит блоки -->
+            </div>
+        </section>
+
+        <footer class="app-footer">
+            <p class="footer-text">
+                * Данный ресурс является исключительно концептуальным визуализатором (индексом «Светофор»). Кликните на актив, чтобы развернуть дочерние суб-индексы.
+            </p>
+        </footer>
+    </main>
+
+    <script>
+        // Функция переключения шторки выпадающего списка
+        function toggleBranches(id) {
+            const container = document.getElementById(`branches-${id}`);
+            if (container) {
+                container.classList.toggle('open');
+            }
+        }
+
+        async function renderScreener() {
+            const root = document.getElementById('screener-root');
+            const badge = document.getElementById('source-badge');
+            
+            try {
+                const response = await fetch('christianity-v1.json');
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                
+                badge.innerText = "База: christianity-v1.json";
+                root.innerHTML = ''; 
+
+                Object.keys(data).forEach((key, index) => {
+                    const asset = data[key];
+                    const changePercent = (asset.delta * 100).toFixed(2);
+                    
+                    let cardStateClass = "state-growth";
+                    let lightClass = "light-growth";
+                    let badgeClass = "badge-growth";
+                    let arrowSign = "↑";
+
+                    if (asset.delta < 0) {
+                        cardStateClass = "state-drop";
+                        lightClass = "light-drop";
+                        badgeClass = "badge-drop";
+                        arrowSign = "↓";
+                    }
+
+                    const formattedCap = Number(asset.market_cap).toLocaleString('en-US', {
+                        maximumFractionDigits: 0
+                    });
+
+                    // Генерируем HTML для дочерних веток конфессий
+                    let branchesHtml = '';
+                    if (asset.branches && asset.branches.length > 0) {
+                        branchesHtml = `<div id="branches-${index}" class="branches-container">`;
+                        asset.branches.forEach(branch => {
+                            const bDelta = (branch.delta * 100).toFixed(2);
+                            const bBadge = branch.delta >= 0 ? 'badge-growth' : 'badge-drop';
+                            const bArrow = branch.delta >= 0 ? '↑' : '↓';
+                            
+                            branchesHtml += `
+                                <div class="branch-card">
+                                    <div class="card-left">
+                                        <div class="card-info">
+                                            <div class="card-title-row">
+                                                <span style="font-size: 15px; color: #cbd5e1; font-weight: 500;">${branch.name}</span>
+                                                <span class="card-ticker" style="font-size: 10px;">${branch.ticker}</span>
+                                            </div>
+                                            <div style="font-size: 11px; color: #64748b;">
+                                                Followers: ${(branch.followers / 1000000).toFixed(0)}M
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="card-right">
+                                        <div class="card-price" style="font-size: 16px;">$${branch.price.toFixed(2)}</div>
+                                        <div class="card-badge ${bBadge}" style="font-size: 10px; padding: 1px 6px;">
+                                            <span>${bArrow}</span><span>${Math.abs(bDelta)}%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        branchesHtml += `</div>`;
+                    }
+
+                    // Собираем всё в один блок (Родитель + скрытые Дочки)
+                    const isClickable = asset.branches && asset.branches.length > 0 ? 'clickable' : '';
+                    const clickAction = asset.branches && asset.branches.length > 0 ? `onclick="toggleBranches(${index})"` : '';
+
+                    root.innerHTML += `
+                        <div style="display: flex; flex-direction: column;">
+                            <!-- Главная карточка -->
+                            <div class="crypto-card ${cardStateClass} ${isClickable}" ${clickAction}>
+                                <div class="card-left">
+                                    <div class="${lightClass}"></div>
+                                    <div class="card-info">
+                                        <div class="card-title-row">
+                                            <h3 class="card-name">${asset.name}</h3>
+                                            <span class="card-ticker">${asset.ticker}</span>
+                                        </div>
+                                        <div class="card-cap-row">
+                                            Капитализация: <span class="font-mono-bold">$${formattedCap}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-right">
+                                    <div class="card-price">$${Number(asset.price).toFixed(2)}</div>
+                                    <div class="card-badge ${badgeClass}">
+                                        <span>${arrowSign}</span>
+                                        <span>${Math.abs(changePercent)}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Выпадающие под-панели -->
+                            ${branchesHtml}
+                        </div>
+                    `;
+                });
+
+            } catch (error) {
+                root.innerHTML = `
+                    <div style="color: #f43f5e; font-family: monospace; font-size: 12px; text-align: center; padding: 20px; border: 1px dashed rgba(244,63,94,0.4); border-radius: 12px;">
+                        Ошибка дерева индексов. Проверьте синтаксис файлов в Koder.
+                    </div>
+                `;
+                badge.innerText = "Ошибка";
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', renderScreener);
+    </script>
+</body>
+</html>
